@@ -31,7 +31,7 @@ if old_storage_auth not in source:
     raise SystemExit("Supabase Storage auth block changed; refusing unsafe patch")
 source = source.replace(old_storage_auth, new_storage_auth)
 old_fetch = "  const response = await fetch(`${env.SUPABASE_URL.replace(/\\/$/, '')}/rest/v1/${path}`, { ...init, headers });"
-new_fetch = "  headers.set('Accept', 'application/json');\n  headers.set('User-Agent', 'NEXUS-WA-Server/1.0 (+https://nexus-wa.pages.dev)');\n" + old_fetch + "\n  if (response.status === 403) console.error('SUPABASE_403_DIAGNOSTIC', JSON.stringify({ cfMitigated: response.headers.get('cf-mitigated'), cfRay: response.headers.get('cf-ray'), server: response.headers.get('server'), contentType: response.headers.get('content-type'), via: response.headers.get('via') }));"
+new_fetch = "  headers.set('Accept', 'application/json');\n  headers.set('User-Agent', 'NEXUS-WA-Server/1.0 (+https://nexus-wa.pages.dev)');\n" + old_fetch + "\n  const cfDiag = response.status === 403 ? `; cf-mitigated=${response.headers.get('cf-mitigated') || 'none'}; cf-ray=${response.headers.get('cf-ray') || 'none'}; server=${response.headers.get('server') || 'none'}; content-type=${response.headers.get('content-type') || 'none'}; via=${response.headers.get('via') || 'none'}` : '';"
 if old_fetch not in source:
     raise SystemExit("Supabase REST fetch block changed; refusing client-header patch")
 source = source.replace(old_fetch, new_fetch)
