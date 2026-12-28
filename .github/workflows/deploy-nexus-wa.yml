@@ -72,18 +72,28 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ddce882ae1984158e350e7e4655bf600
 
-      - name: Verify canonical and immutable deployment API routes
+      - name: Verify production API health (fail closed)
         env:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
         run: |
-          set +e
-          echo "=== Canonical /api/health ==="
-          curl -sS -i --max-time 30 https://nexus-wa.pages.dev/api/health
-          echo
-          if [ -n "$DEPLOYMENT_URL" ]; then
-            echo "=== Immutable deployment /api/health: $DEPLOYMENT_URL ==="
-            curl -sS -i --max-time 30 "$DEPLOYMENT_URL/api/health"
-            echo
-          else
-            echo "No immutable deployment URL was parsed from Wrangler output."
-          fi
+          set -euo pipefail
+          echo "=== Production API health ==="
+          BODY=$(curl -fsS --max-time 30 https://nexus-wa.pages.dev/api/health)
+          echo "$BODY"
+          echo "$BODY" | node -e '
+            let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>{
+              const x=JSON.parse(s);
+              if (x.ok !== true || x.database !== true) {
+                console.error("Production health check failed: API/database is not ready.");
+                process.exit(1);
+              }
+              if (x.configuration && Object.values(x.configuration).some(v=>v!==true)) {
+                console.error("Production environment configuration is incomplete.");
+                process.exit(1);
+              }
+              if (x.whatsappCloudConfigured !== true) {
+                console.error("WhatsApp Cloud API credentials are not fully configured.");
+                process.exit(1);
+              }
+            });'
+          echo "Production API health verified."
