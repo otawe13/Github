@@ -35,6 +35,11 @@ new_fetch = "  headers.set('Accept', 'application/json');\n  headers.set('User-A
 if old_fetch not in source:
     raise SystemExit("Supabase REST fetch block changed; refusing client-header patch")
 source = source.replace(old_fetch, new_fetch)
+old_error_detail = "  if (!response.ok) throw new Error(`Supabase request failed (${response.status}): ${body.slice(0, 300)}`);"
+new_error_detail = "  if (!response.ok) throw new Error(`Supabase request failed (${response.status})${cfDiag}: ${body.slice(0, 120)}`);"
+if old_error_detail not in source:
+    raise SystemExit("Supabase error handler changed; refusing diagnostic patch")
+source = source.replace(old_error_detail, new_error_detail)
 worker.write_text(source, encoding="utf-8")
 old_health = "  if (method === 'GET' && path === 'health') return json({ ok: true, service: 'nexus-wa-serverless', database: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY), whatsappCloudConfigured: Boolean(env.WA_CLOUD_API_TOKEN && env.WA_CLOUD_PHONE_NUMBER_ID) });"
 new_health = """  if (method === 'GET' && path === 'health') {
