@@ -144,3 +144,9 @@ new_error = """      const json = (await resp.json().catch(() => null)) as { err
 if old_error not in api_source:
     raise SystemExit("API error parser changed; refusing unsafe patch")
 api_file.write_text(api_source.replace(old_error, new_error), encoding="utf-8")
+
+
+# Print only Supabase configuration guards (never print variable values).
+for n, line in enumerate(worker.read_text(encoding="utf-8").splitlines(), 1):
+    if "Rahasia server Supabase" in line or "SUPABASE_SERVICE_ROLE_KEY" in line or "SUPABASE_URL" in line:
+        print(f"SUPABASE CONFIG SOURCE {n}: {line}")
