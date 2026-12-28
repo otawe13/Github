@@ -3,6 +3,34 @@ from pathlib import Path
 # NEXUS WA production-only patch. Preserve application features and routes.
 worker = Path("app/serverless/worker.ts")
 source = worker.read_text(encoding="utf-8")
+
+# Supabase's new sb_secret_* API keys are opaque API keys, not JWTs.
+# Send them only in apikey; reserve Authorization: Bearer for legacy JWT service_role keys.
+old_auth = """  headers.set('apikey', env.SUPABASE_SERVICE_ROLE_KEY);
+  headers.set('Authorization', `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
+  headers.set('Content-Type', 'application/json');"""
+new_auth = """  headers.set('apikey', env.SUPABASE_SERVICE_ROLE_KEY);
+  if (env.SUPABASE_SERVICE_ROLE_KEY.startsWith('eyJ')) {
+    headers.set('Authorization', `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
+  } else {
+    headers.delete('Authorization');
+  }
+  headers.set('Content-Type', 'application/json');"""
+if old_auth not in source:
+    raise SystemExit("Supabase REST auth block changed; refusing unsafe patch")
+source = source.replace(old_auth, new_auth)
+
+old_storage_auth = """  const headers = new Headers(init.headers); headers.set('apikey',env.SUPABASE_SERVICE_ROLE_KEY); headers.set('Authorization',`Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
+  return fetch"""
+new_storage_auth = """  const headers = new Headers(init.headers);
+  headers.set('apikey', env.SUPABASE_SERVICE_ROLE_KEY);
+  if (env.SUPABASE_SERVICE_ROLE_KEY.startsWith('eyJ')) headers.set('Authorization', `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`);
+  else headers.delete('Authorization');
+  return fetch"""
+if old_storage_auth not in source:
+    raise SystemExit("Supabase Storage auth block changed; refusing unsafe patch")
+source = source.replace(old_storage_auth, new_storage_auth)
+worker.write_text(source, encoding="utf-8")
 old_health = "  if (method === 'GET' && path === 'health') return json({ ok: true, service: 'nexus-wa-serverless', database: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY), whatsappCloudConfigured: Boolean(env.WA_CLOUD_API_TOKEN && env.WA_CLOUD_PHONE_NUMBER_ID) });"
 new_health = """  if (method === 'GET' && path === 'health') {
     const configured = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && env.SESSION_SECRET);
