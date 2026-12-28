@@ -132,3 +132,15 @@ for index, line in enumerate(current_lines):
         break
 else:
     raise SystemExit("Could not locate outer request catch")
+
+
+# Surface safe server diagnostics to the owner during first-run setup.
+api_file = Path("app/src/services/api.ts")
+api_source = api_file.read_text(encoding="utf-8")
+old_error = """      const json = (await resp.json().catch(() => null)) as { error?: string } | null;
+      if (json?.error) errMsg = json.error;"""
+new_error = """      const json = (await resp.json().catch(() => null)) as { error?: string; diagnostic?: string } | null;
+      if (json?.error) errMsg = json.diagnostic ? json.error + ' (' + json.diagnostic + ')' : json.error;"""
+if old_error not in api_source:
+    raise SystemExit("API error parser changed; refusing unsafe patch")
+api_file.write_text(api_source.replace(old_error, new_error), encoding="utf-8")
