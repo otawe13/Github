@@ -52,3 +52,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ddce882ae1984158e350e7e4655bf600
+
+      - name: Verify production API configuration
+        run: |
+          echo "Production API health response:"
+          curl -sS --max-time 30 https://nexus-wa.pages.dev/api/health
+          echo
