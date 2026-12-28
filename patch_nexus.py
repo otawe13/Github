@@ -1,0 +1,58 @@
+from pathlib import Path
+
+# NEXUS WA production-only patch. Preserve application features and routes.
+worker = Path("app/serverless/worker.ts")
+source = worker.read_text(encoding="utf-8")
+old_health = "  if (method === 'GET' && path === 'health') return json({ ok: true, service: 'nexus-wa-serverless', database: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY), whatsappCloudConfigured: Boolean(env.WA_CLOUD_API_TOKEN && env.WA_CLOUD_PHONE_NUMBER_ID) });"
+new_health = """  if (method === 'GET' && path === 'health') {
+    const configured = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && env.SESSION_SECRET);
+    if (!configured) return json({ ok:false, service:'nexus-wa-serverless', database:false, configuration:{supabaseUrl:Boolean(env.SUPABASE_URL),supabaseKey:Boolean(env.SUPABASE_SERVICE_ROLE_KEY),sessionSecret:Boolean(env.SESSION_SECRET)} }, 503);
+    try {
+      await supa(env, 'profiles?select=id&limit=1');
+      return json({ ok:true, service:'nexus-wa-serverless', database:true, configuration:{supabaseUrl:true,supabaseKey:true,sessionSecret:true}, whatsappCloudConfigured:Boolean(env.WA_CLOUD_API_TOKEN && env.WA_CLOUD_PHONE_NUMBER_ID) });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Unknown database error';
+      return json({ ok:false, service:'nexus-wa-serverless', database:false, diagnostic:message.slice(0,240), configuration:{supabaseUrl:true,supabaseKey:true,sessionSecret:true} }, 503);
+    }
+  }"""
+if old_health not in source:
+    raise SystemExit("Health route changed; no patch applied")
+worker.write_text(source.replace(old_health, new_health), encoding="utf-8")
+
+scene = Path("app/src/components/three/NexusCoreScene.tsx")
+source = scene.read_text(encoding="utf-8")
+old_init = """    const container = mountRef.current;
+    if (!container) return;
+
+    const isSoftwareGl = detectSoftwareGl();"""
+new_init = """    const container = mountRef.current;
+    if (!container) return;
+
+    // Phones use a lightweight static backdrop instead of a continuous WebGL scene.
+    const isMobile = window.matchMedia('(max-width: 768px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+    if (isMobile) {
+      setWebglError(true);
+      return;
+    }
+
+    const isSoftwareGl = detectSoftwareGl();"""
+if old_init not in source:
+    raise SystemExit("3D initialization changed; no patch applied")
+source = source.replace(old_init, new_init)
+old_fallback = """      <div
+        className={`flex items-center justify-center bg-[#05080f] text-slate-400 text-sm ${className}`}
+      >
+        Interactive 3D view is unavailable on this browser.
+      </div>"""
+new_fallback = """      <div
+        aria-hidden="true"
+        className={`relative overflow-hidden bg-[#05080f] ${className}`}
+        style={{ backgroundImage: 'radial-gradient(circle at 52% 48%, rgba(8,145,178,.22), transparent 22%), radial-gradient(circle at 50% 50%, rgba(15,23,42,.1), #05080f 68%)' }}
+      >
+        <div className="absolute left-1/2 top-1/2 h-[min(72vw,360px)] w-[min(72vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-400/20 shadow-[0_0_55px_rgba(34,211,238,.12)]" />
+        <div className="absolute left-1/2 top-1/2 h-[min(54vw,270px)] w-[min(54vw,270px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-amber-300/20" />
+        <div className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-400/10 blur-2xl" />
+      </div>"""
+if old_fallback not in source:
+    raise SystemExit("3D fallback changed; no patch applied")
+scene.write_text(source.replace(old_fallback, new_fallback), encoding="utf-8")
