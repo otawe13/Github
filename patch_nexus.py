@@ -162,3 +162,5 @@ for n, line in enumerate(worker.read_text(encoding="utf-8").splitlines(), 1):
         print(f"SUPABASE CONFIG SOURCE {n}: {line}")
 
 # Redeploy trigger: apply current Cloudflare production environment bindings.
+
+# Redeploy after correcting the Cloudflare Pages production Supabase URL.
