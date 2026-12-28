@@ -164,3 +164,5 @@ for n, line in enumerate(worker.read_text(encoding="utf-8").splitlines(), 1):
 # Redeploy trigger: apply current Cloudflare production environment bindings.
 
 # Redeploy after correcting the Cloudflare Pages production Supabase URL.
+
+# Redeploy after reapplying the verified production Supabase endpoint.
