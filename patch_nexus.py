@@ -110,3 +110,9 @@ for i, line in enumerate(lines):
 # Print helper implementations (no environment values) for targeted runtime diagnosis.
 for n, line in enumerate(worker.read_text(encoding="utf-8").splitlines()[:120], 1):
     print(f"HELPER {n}: {line}")
+
+
+# Print the final request-handler lines to diagnose the generic Cloudflare Function error.
+const_unused = None
+for n, line in enumerate(worker.read_text(encoding="utf-8").splitlines()[-55:], 1):
+    print(f"TAIL {n}: {line}")
