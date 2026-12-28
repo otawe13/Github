@@ -84,3 +84,14 @@ new_fallback = """      <div
 if old_fallback not in source:
     raise SystemExit("3D fallback changed; no patch applied")
 scene.write_text(source.replace(old_fallback, new_fallback), encoding="utf-8")
+
+
+# Temporary diagnostic: expose owner-bootstrap route source in CI logs (no secrets).
+lines = worker.read_text(encoding="utf-8").splitlines()
+for i, line in enumerate(lines):
+    low = line.lower()
+    if any(term in low for term in ("first-owner", "owner/setup", "owner/bootstrap", "setup-owner", "create-owner", "bootstrap")):
+        start, end = max(0, i-8), min(len(lines), i+28)
+        print(f"\n--- OWNER ROUTE SOURCE lines {start+1}-{end} ---")
+        for n in range(start, end):
+            print(f"{n+1}: {lines[n]}")
