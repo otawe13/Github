@@ -29,6 +29,69 @@ jobs:
           mkdir -p app
           unzip -q nexus-wa-serverless.zip -d app
 
+
+      - name: Apply production diagnostics and mobile performance patch
+        working-directory: app
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("serverless/worker.ts")
+          s = p.read_text()
+          old = "  if (method === 'GET' && path === 'health') return json({ ok: true, service: 'nexus-wa-serverless', database: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY), whatsappCloudConfigured: Boolean(env.WA_CLOUD_API_TOKEN && env.WA_CLOUD_PHONE_NUMBER_ID) });"
+          new = """  if (method === 'GET' && path === 'health') {
+            const configured = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY && env.SESSION_SECRET);
+            if (!configured) return json({ ok:false, service:'nexus-wa-serverless', database:false, configuration:{supabaseUrl:Boolean(env.SUPABASE_URL),supabaseKey:Boolean(env.SUPABASE_SERVICE_ROLE_KEY),sessionSecret:Boolean(env.SESSION_SECRET)} }, 503);
+            try {
+              await supa(env, 'profiles?select=id&limit=1');
+              return json({ ok:true, service:'nexus-wa-serverless', database:true, configuration:{supabaseUrl:true,supabaseKey:true,sessionSecret:true}, whatsappCloudConfigured:Boolean(env.WA_CLOUD_API_TOKEN && env.WA_CLOUD_PHONE_NUMBER_ID) });
+            } catch (e) {
+              const message = e instanceof Error ? e.message : 'Unknown database error';
+              return json({ ok:false, service:'nexus-wa-serverless', database:false, diagnostic:message.slice(0,240), configuration:{supabaseUrl:true,supabaseKey:true,sessionSecret:true} }, 503);
+            }
+          }"""
+          if old not in s:
+              raise SystemExit("Health route source changed; refusing unsafe patch")
+          p.write_text(s.replace(old, new))
+          p = Path("src/components/three/NexusCoreScene.tsx")
+          s = p.read_text()
+          old = """    const container = mountRef.current;
+    if (!container) return;
+
+    const isSoftwareGl = detectSoftwareGl();"""
+          new = """    const container = mountRef.current;
+    if (!container) return;
+
+    // Keep mobile browsers responsive: replace the continuously-rendered 3D backdrop
+    // with a lightweight CSS fallback on phones and small tablets.
+    const isMobile = window.matchMedia('(max-width: 768px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+    if (isMobile) {
+      setWebglError(true);
+      return;
+    }
+
+    const isSoftwareGl = detectSoftwareGl();"""
+          if old not in s:
+              raise SystemExit("3D scene initialization source changed; refusing unsafe patch")
+          s = s.replace(old, new)
+          old = """      <div
+        className={`flex items-center justify-center bg-[#05080f] text-slate-400 text-sm ${className}`}
+      >
+        Interactive 3D view is unavailable on this browser.
+      </div>"""
+          new = """      <div
+        aria-hidden="true"
+        className={`relative overflow-hidden bg-[#05080f] ${className}`}
+        style={{ backgroundImage: 'radial-gradient(circle at 52% 48%, rgba(8,145,178,.22), transparent 22%), radial-gradient(circle at 50% 50%, rgba(15,23,42,.1), #05080f 68%)' }}
+      >
+        <div className="absolute left-1/2 top-1/2 h-[min(72vw,360px)] w-[min(72vw,360px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-400/20 shadow-[0_0_55px_rgba(34,211,238,.12)]" />
+        <div className="absolute left-1/2 top-1/2 h-[min(54vw,270px)] w-[min(54vw,270px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-amber-300/20" />
+        <div className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-400/10 blur-2xl" />
+      </div>"""
+          if old not in s:
+              raise SystemExit("3D fallback source changed; refusing unsafe patch")
+          p.write_text(s.replace(old, new))
+          PY
+
       - name: Install dependencies
         working-directory: app
         run: npm install --legacy-peer-deps
