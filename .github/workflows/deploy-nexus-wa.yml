@@ -6,6 +6,7 @@ on:
     paths:
       - "nexus-wa-serverless.zip"
       - ".github/workflows/deploy-nexus-wa.yml"
+      - "patch_nexus.py"
   workflow_dispatch:
 
 permissions:
