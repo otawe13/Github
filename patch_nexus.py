@@ -105,3 +105,8 @@ for i, line in enumerate(lines):
         print(f"\n--- ROUTE DIAGNOSTIC {start+1}-{end} ---")
         for n in range(start, end):
             print(f"{n+1}: {lines[n]}")
+
+
+# Print helper implementations (no environment values) for targeted runtime diagnosis.
+for n, line in enumerate(worker.read_text(encoding="utf-8").splitlines()[:120], 1):
+    print(f"HELPER {n}: {line}")
