@@ -113,6 +113,5 @@ for n, line in enumerate(worker.read_text(encoding="utf-8").splitlines()[:120], 
 
 
 # Print the final request-handler lines to diagnose the generic Cloudflare Function error.
-const_unused = None
 for n, line in enumerate(worker.read_text(encoding="utf-8").splitlines()[-55:], 1):
     print(f"TAIL {n}: {line}")
