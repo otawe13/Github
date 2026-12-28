@@ -31,7 +31,7 @@ if old_storage_auth not in source:
     raise SystemExit("Supabase Storage auth block changed; refusing unsafe patch")
 source = source.replace(old_storage_auth, new_storage_auth)
 old_fetch = "  const response = await fetch(`${env.SUPABASE_URL.replace(/\\/$/, '')}/rest/v1/${path}`, { ...init, headers });"
-new_fetch = "  headers.set('Accept', 'application/json');\\n  headers.set('User-Agent', 'NEXUS-WA-Server/1.0 (+https://nexus-wa.pages.dev)');\\n" + old_fetch
+new_fetch = "  headers.set('Accept', 'application/json');\n  headers.set('User-Agent', 'NEXUS-WA-Server/1.0 (+https://nexus-wa.pages.dev)');\n" + old_fetch
 if old_fetch not in source:
     raise SystemExit("Supabase REST fetch block changed; refusing client-header patch")
 source = source.replace(old_fetch, new_fetch)
