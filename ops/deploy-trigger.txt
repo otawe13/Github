@@ -1,0 +1,1 @@
+Production deployment trigger after correcting the NEXUS WA Supabase URL in Cloudflare Pages.
