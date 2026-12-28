@@ -127,3 +127,20 @@ new_catch = """  catch (error) {
 if old_catch not in source:
     raise SystemExit("Request error handler changed; refusing unsafe patch")
 worker.write_text(source.replace(old_catch, new_catch), encoding="utf-8")
+
+
+# Replace the one-line outer catch by matching the current source line.
+current_lines = worker.read_text(encoding="utf-8").splitlines()
+for index, line in enumerate(current_lines):
+    if "catch (error)" in line and "NEXUS WA serverless request failed" in line:
+        current_lines[index:index+1] = [
+            "  catch (error) {",
+            "    console.error('NEXUS WA serverless request failed', error);",
+            "    const diagnostic = error instanceof Error ? error.message : String(error || 'Unknown runtime error');",
+            "    return json({ error: 'NEXUS WA request failed.', diagnostic: diagnostic.slice(0, 240) }, 500, headers);",
+            "  }"
+        ]
+        worker.write_text("\n".join(current_lines) + "\n", encoding="utf-8")
+        break
+else:
+    raise SystemExit("Could not locate outer request catch")
