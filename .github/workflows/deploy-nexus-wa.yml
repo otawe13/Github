@@ -33,6 +33,10 @@ jobs:
         working-directory: app
         run: npm install --legacy-peer-deps
 
+      - name: Install missing Recharts peer dependency
+        working-directory: app
+        run: npm install react-is --no-save --legacy-peer-deps
+
       - name: Build application
         working-directory: app
         run: npm run build
