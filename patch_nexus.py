@@ -95,3 +95,13 @@ for i, line in enumerate(lines):
         print(f"\n--- OWNER ROUTE SOURCE lines {start+1}-{end} ---")
         for n in range(start, end):
             print(f"{n+1}: {lines[n]}")
+
+
+# Diagnostic: list API route branches and their nearby error handlers.
+lines = worker.read_text(encoding="utf-8").splitlines()
+for i, line in enumerate(lines):
+    if "path ===" in line or "path.startsWith" in line or "catch (" in line:
+        start, end = max(0, i-3), min(len(lines), i+12)
+        print(f"\n--- ROUTE DIAGNOSTIC {start+1}-{end} ---")
+        for n in range(start, end):
+            print(f"{n+1}: {lines[n]}")
