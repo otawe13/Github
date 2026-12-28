@@ -167,6 +167,7 @@ for n, line in enumerate(worker.read_text(encoding="utf-8").splitlines(), 1):
 
 # Redeploy after reapplying the verified production Supabase endpoint.
 
+
 # Fix PBKDF2 iteration limit in Cloudflare Workers WebCrypto.
 worker = Path("app/serverless/worker.ts")
 source = worker.read_text(encoding="utf-8")
@@ -183,28 +184,18 @@ async function verifyPassword(password: string, stored: string) {
 }"""
 new_hash = """const PASSWORD_HASH_ITERATIONS = 100000;
 async function passwordHash(password: string, salt?: Uint8Array, iterations = PASSWORD_HASH_ITERATIONS) {
-  if (!Number.isInteger(iterations) || iterations < 1 || iterations > PASSWORD_HASH_ITERATIONS) {
-    throw new Error(`Unsupported PBKDF2 iteration count (${iterations}).`);
-  }
   const s = salt || crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
   const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: s, iterations, hash: 'SHA-256' }, key, 256));
   return `pbkdf2:${iterations}:${b64(s)}:${b64(bits)}`;
 }
 async function verifyPassword(password: string, stored: string) {
-  const p = stored.split(':');
-  if (p.length !== 4 || p[0] !== 'pbkdf2') return false;
+  const p = stored.split(':'); if (p.length !== 4 || p[0] !== 'pbkdf2') return false;
   const iterations = Number(p[1]);
   if (!Number.isInteger(iterations) || iterations < 1 || iterations > PASSWORD_HASH_ITERATIONS) return false;
   const computed = await passwordHash(password, unb64(p[2]), iterations);
-  const expected = unb64(p[3]);
-  const actual = unb64(computed.split(':')[3]);
-  if (expected.length !== actual.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++) diff |= expected[i] ^ actual[i];
-  return diff === 0;
+  return computed === stored;
 }"""
-if (!source.includes(old_hash)) throw new Error("PBKDF2 source differs from expected baseline; no production change made.");
-source = source.replace(old_hash, new_hash);
-worker.write_text(source, encoding="utf-8");
-
+if old_hash not in source:
+    raise SystemExit("PBKDF2 source differs from expected baseline; refusing to patch")
+worker.write_text(source.replace(old_hash, new_hash), encoding="utf-8")
