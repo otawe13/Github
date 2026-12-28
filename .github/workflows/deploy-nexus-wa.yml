@@ -1,0 +1,45 @@
+name: Build and deploy NEXUS WA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "nexus-wa-serverless.zip"
+      - ".github/workflows/deploy-nexus-wa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: ""
+
+      - name: Extract application source
+        run: |
+          mkdir -p app
+          unzip -q nexus-wa-serverless.zip -d app
+
+      - name: Install dependencies
+        working-directory: app
+        run: npm install
+
+      - name: Build application
+        working-directory: app
+        run: npm run build
+
+      - name: Deploy to Cloudflare Pages
+        working-directory: app
+        run: npx wrangler pages deploy dist --project-name nexus-wa --branch main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ddce882ae1984158e350e7e4655bf600
