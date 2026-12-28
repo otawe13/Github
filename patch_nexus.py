@@ -150,3 +150,5 @@ api_file.write_text(api_source.replace(old_error, new_error), encoding="utf-8")
 for n, line in enumerate(worker.read_text(encoding="utf-8").splitlines(), 1):
     if "Rahasia server Supabase" in line or "SUPABASE_SERVICE_ROLE_KEY" in line or "SUPABASE_URL" in line:
         print(f"SUPABASE CONFIG SOURCE {n}: {line}")
+
+# Redeploy trigger: apply current Cloudflare production environment bindings.
