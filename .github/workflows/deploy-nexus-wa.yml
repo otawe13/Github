@@ -61,18 +61,7 @@ jobs:
           echo "=== Built API/function routing files ==="
           find dist -maxdepth 5 -type f \( -path '*/functions/*' -o -name '_worker.js' -o -name '_routes.json' \) -print | sort | head -200
 
-      - name: Deploy to Cloudflare Pages
-        id: deploy
-        working-directory: app
-        run: |
-          npx wrangler pages deploy dist --project-name nexus-wa --branch main 2>&1 | tee ../deploy-output.log
-          DEPLOY_URL=$(grep -Eo 'https://[a-zA-Z0-9-]+\.nexus-wa\.pages\.dev' ../deploy-output.log | tail -1)
-          echo "deployment_url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ddce882ae1984158e350e7e4655bf600
-
-      - name: Restore production runtime configuration after deploy
+      - name: Set production runtime configuration before deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
@@ -92,6 +81,17 @@ jobs:
               }
               console.log("Production runtime variables restored.");
             });'
+
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        working-directory: app
+        run: |
+          npx wrangler pages deploy dist --project-name nexus-wa --branch main 2>&1 | tee ../deploy-output.log
+          DEPLOY_URL=$(grep -Eo 'https://[a-zA-Z0-9-]+\.nexus-wa\.pages\.dev' ../deploy-output.log | tail -1)
+          echo "deployment_url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ddce882ae1984158e350e7e4655bf600
 
       - name: Verify production API health (fail closed)
         env:
